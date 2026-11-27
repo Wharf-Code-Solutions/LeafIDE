@@ -11,5 +11,5 @@ intermedio: OK
   tabla "Temporales": 1 filas
 optimizacion: OK
   tabla "Cuádruplos optimizados": 5 filas
-objeto: NO_IMPLEMENTADA
+objeto: OK
 diagnosticos:

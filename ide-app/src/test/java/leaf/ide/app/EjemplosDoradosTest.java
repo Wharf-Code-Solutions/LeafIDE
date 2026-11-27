@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import leaf.api.ArtefactoArbol;
 import leaf.api.ArtefactoTabla;
+import leaf.api.ArtefactoTexto;
 import leaf.api.Diagnostico;
 import leaf.api.Estado;
 import leaf.api.ResultadoFase;
@@ -46,8 +47,11 @@ class EjemplosDoradosTest {
                 pruebas.add(DynamicTest.dynamicTest(carpeta + "/" + archivo.getFileName(), () -> {
                     List<ResultadoFase> fases = pipeline.ejecutar(idCompilacion, leer(archivo), null);
                     verificarRegla(carpeta, fases);
-                    compararConDorado(raiz.resolve("ejemplos/esperado").resolve(carpeta).resolve(archivo.getFileName()),
-                            resumen(fases));
+                    Path esperado = raiz.resolve("ejemplos/esperado").resolve(carpeta);
+                    compararConDorado(esperado.resolve(archivo.getFileName()), resumen(fases));
+                    // Y el código objeto exacto (el texto del .s), para notar cualquier cambio del generador
+                    String s = ensamblador(fases);
+                    if (s != null) compararConDorado(esperado.resolve(archivo.getFileName().toString().replace(".txt", ".s")), s);
                 }));
             }
         }
@@ -70,10 +74,15 @@ class EjemplosDoradosTest {
         // La optimización sigue al código intermedio: existe exactamente cuando él existe.
         ResultadoFase optimizacion = fases.stream().filter(f -> f.faseId().equals("optimizacion")).findFirst().orElseThrow();
         assertEquals(intermedio.estado(), optimizacion.estado(), "la optimización acompaña al código intermedio");
-        for (String futura : List.of("objeto")) {
-            assertEquals(Estado.NO_IMPLEMENTADA, fases.stream().filter(f -> f.faseId().equals(futura)).findFirst()
-                    .orElseThrow().estado(), "fase futura " + futura);
-        }
+        // El código objeto sale de la lista optimizada: existe exactamente cuando ella existe.
+        ResultadoFase objeto = fases.stream().filter(f -> f.faseId().equals("objeto")).findFirst().orElseThrow();
+        assertEquals(optimizacion.estado(), objeto.estado(), "el código objeto acompaña a la optimización");
+    }
+
+    private static String ensamblador(List<ResultadoFase> fases) {
+        return fases.stream().filter(f -> f.faseId().equals("objeto") && f.estado() == Estado.OK)
+                .flatMap(f -> f.artefactos().stream()).filter(a -> a instanceof ArtefactoTexto)
+                .map(a -> ((ArtefactoTexto) a).contenido()).findFirst().orElse(null);
     }
 
     /** Resumen estable: estado por fase, cifras de los artefactos y cada diagnóstico (fase, línea, columna, mensaje). */

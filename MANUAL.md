@@ -1,6 +1,6 @@
 # Manual de usuario de LeafIDE
 
-LeafIDE es un programa de escritorio para escribir programas en el lenguaje **Leaf** y **ver cómo los compila el compilador, fase por fase**: léxico, sintáctico, semántico, código intermedio (cuádruplos) y su optimización. Está pensado para estudiar y exponer el funcionamiento del compilador, no para ejecutar programas (todavía no hay fase de ejecución).
+LeafIDE es un programa de escritorio para escribir programas en el lenguaje **Leaf** y **ver cómo los compila el compilador, fase por fase**: léxico, sintáctico, semántico, código intermedio (cuádruplos), su optimización y el código objeto (ensamblador x86). Está pensado para estudiar y exponer el funcionamiento del compilador; además, con **▷ Ejecutar** genera el `.exe` (con MinGW) y lo corre.
 
 Este manual explica el **IDE**. La sintaxis del lenguaje Leaf no se explica aquí; en la carpeta `ejemplos/` hay programas de muestra.
 
@@ -28,6 +28,7 @@ Este manual explica el **IDE**. La sintaxis del lenguaje Leaf no se explica aqu�
 - **Windows** (los scripts son `.bat`).
 - **JDK 26** (el kit completo, no solo el JRE). Comprueba con `java -version` que la versión sea 26 y que `java` esté en el PATH.
 - **Internet** la primera vez: Maven descarga lo que falta. Después ya no hace falta.
+- **MinGW** (solo para **ejecutar** programas): un `gcc` de 32 bits, por ejemplo MinGW.org en `C:\MinGW`, con `C:\MinGW\bin` en el PATH. El compilador también lo busca en `C:\msys64\mingw32` y `C:\mingw32`. Sin MinGW el IDE funciona igual y muestra el código objeto; solo avisa al ejecutar.
 
 No necesitas instalar Git, Maven ni JavaCC.
 
@@ -62,14 +63,14 @@ La ventana se organiza en **paneles** que puedes mover:
 
 | Zona | Qué hay |
 |---|---|
-| Arriba | Menús **Archivo · Compilar · Ver**, y la barra con el botón **▶ Compilar**, los interruptores *Análisis en vivo* y *Resaltado*, y el botón *Demostración*. |
+| Arriba | Menús **Archivo · Compilar · Ver**, y la barra con los botones **▶ Compilar** y **▷ Ejecutar**, los interruptores *Análisis en vivo* y *Resaltado*, y el botón *Demostración*. |
 | Izquierda | **Explorador** de archivos de la carpeta de trabajo. |
 | Centro | **Editor** donde escribes tu programa. |
 | Derecha | Las **fases** de la compilación, en pestañas. |
 | Abajo | **Problemas**, la consola **Leaf** y la terminal **Sistema**, en pestañas. |
 | Barra inferior | Posición del cursor, archivo, estado, y a la derecha `UTF-8 · Leaf <versión> · API 1`. |
 
-El texto que acompaña a «Leaf» en la barra inferior dice **qué compilador se está usando**: por ejemplo `00c818a · C:\Leaf\src` (el compilador base de esa carpeta, en ese commit de Git) o `00c818a · copia del IDE` (la copia de respaldo que lleva el IDE, en la versión que tenga). Ver [«Qué compilador usa el IDE»](#qué-compilador-usa-el-ide).
+El texto que acompaña a «Leaf» en la barra inferior dice **qué compilador se está usando**: por ejemplo `bafd7a6 · C:\Leaf\src` (el compilador base de esa carpeta, en ese commit de Git) o `bafd7a6 · copia del IDE` (la copia de respaldo que lleva el IDE, en la versión que tenga). Ver [«Qué compilador usa el IDE»](#qué-compilador-usa-el-ide).
 
 ---
 
@@ -107,9 +108,21 @@ A la derecha aparece una pestaña por fase, con el estado en su título (`· OK`
 | **Análisis semántico** | La **tabla de símbolos** agrupada por ámbito (nombre, tipo, categoría, ámbito, offset…) y la **traza de ámbitos** (entrar, salir, insertar, buscar). |
 | **Código intermedio (cuádruplos)** | Tres pestañas: **Cuádruplos** (operación, arg 1, arg 2, resultado, agrupadas en «Programa principal» y «Función X»), **Tres direcciones** (el mismo código escrito como `t1 = $a + $b`) y **Temporales** (el tipo de cada `t1`, `t2`…). |
 | **Optimización** | Lo que hace el **optimizador del compilador** con el código intermedio. Tres pestañas: **Cuádruplos optimizados** (la lista definitiva, con las mismas 4 columnas y grupos), **Tres direcciones** (el código optimizado en texto) y **Resumen** (cuántas cuádruplas tenía el código intermedio y cuántas quedan, por ejemplo «8 → 6 (2 menos)»). La lista original se ve en la fase de código intermedio. El IDE no muestra qué transformación produjo cada cuádrupla, porque el compilador no lo anota. |
-| Código objeto | En gris, «próximamente». |
+| **Código objeto** | El **ensamblador x86 de 32 bits** (sintaxis Intel) que genera el compilador a partir de los cuádruplos optimizados: es el texto del archivo `.s`. Cada cuádruplo aparece como comentario (`# t2 = $n <= 1`) encima de sus instrucciones, así que se puede seguir la tabla de la optimización línea por línea. Dos pestañas: **Ensamblador (.s)** y **Resumen** (líneas, instrucciones y de cuántas cuádruplas sale). Aquí no se llama a MinGW: el `.s` y el `.exe` se escriben al **ejecutar**. |
 
-**Si una fase tiene errores**, las siguientes se marcan como *omitidas*: por ejemplo, si hay un error sintáctico no se hace el análisis semántico, y el código intermedio (y con él la optimización) solo existe cuando el programa **no tiene ningún error**.
+**Si una fase tiene errores**, las siguientes se marcan como *omitidas*: por ejemplo, si hay un error sintáctico no se hace el análisis semántico, y el código intermedio (y con él la optimización y el código objeto) solo existe cuando el programa **no tiene ningún error**.
+
+### Ejecutar el programa
+Pulsa **▷ Ejecutar** o **Ctrl+F5** (también *Compilar → Ejecutar*, o el comando `ejecutar` de la consola Leaf). El IDE:
+1. Compila lo que hay en el editor (aunque no lo hayas guardado) y actualiza las pestañas, como F5. Si hay errores, los muestra en la consola Leaf y no ejecuta nada.
+2. Escribe **`<archivo>.s`** (ensamblador) y **`<archivo>.exe`** junto al archivo del editor, con MinGW, igual que `java generado.Leaf <archivo>`. Se sobrescriben cada vez. Si el documento es nuevo y nunca se guardó, van a la carpeta temporal `%TEMP%\leafide` (`programa.s` y `programa.exe`).
+3. Corre el `.exe` en la **terminal Sistema**, que se pone al frente: ahí se ve lo que imprime y se escribe lo que pida `ingresar`. **Ctrl+C** lo detiene.
+
+La consola Leaf dice dónde quedaron el `.s` y el `.exe`. El `.exe` funciona solo (sin Java ni MinGW), en cualquier Windows.
+
+- Si no hay MinGW, la consola Leaf lo avisa («no se encontró gcc (MinGW)…») y no se ejecuta nada; el código objeto se sigue viendo en su pestaña.
+- Si la terminal Sistema ya tiene un programa en marcha (por ejemplo, esperando un `ingresar`), el IDE pide terminarlo primero. Mientras el `.exe` está abierto, Windows no deja reemplazarlo.
+- El `.exe` se genera con el **mismo compilador** que usan las pestañas (el de `C:\Leaf` o la copia del IDE) y con su biblioteca de apoyo `leaf_runtime.c`.
 
 ### Qué compilador usa el IDE
 Por defecto, el IDE compila con **el compilador base de la carpeta `C:\Leaf`**: usa los `.class` que hay en `C:\Leaf\src\generado`, exactamente los mismos que ejecuta `java generado.Leaf` desde `C:\Leaf\src`. Así, lo que ves en las pestañas es lo que hace tu compilador real.
@@ -177,7 +190,7 @@ Es una consola propia del IDE con comandos para trabajar con el compilador. Escr
 |---|---|
 | `compilar [archivo] [--hasta=fase]` | Compila el editor (o un archivo) y muestra los errores. Sin archivo, actualiza las pestañas igual que el botón. |
 | `leafc <archivo> [--hasta=fase]` | Compila un archivo del disco sin tocar el editor. |
-| `lexico`, `sintactico`, `semantico`, `intermedio`, `optimizar` | Compilan hasta esa fase. |
+| `lexico`, `sintactico`, `semantico`, `intermedio`, `optimizar`, `objeto` | Compilan hasta esa fase. |
 | `tokens [archivo]` | Imprime la tabla de tokens. |
 | `ast [archivo]` | Imprime el árbol sintáctico. |
 | `simbolos [archivo]` | Imprime la tabla de símbolos. |
@@ -191,7 +204,7 @@ Es una consola propia del IDE con comandos para trabajar con el compilador. Escr
 | `tema claro` / `tema oscuro` | Cambia el tema. |
 | `perspectiva [nombre]` | Sin nombre, lista las perspectivas; con nombre, la aplica. |
 | `limpiar` (o `cls`) | Borra la pantalla. |
-| `ejecutar` | Todavía no disponible (avisa). |
+| `ejecutar [archivo]` | Compila, genera el `.s` y el `.exe` con MinGW y corre el programa en la terminal Sistema (ver [«Ejecutar el programa»](#ejecutar-el-programa)). Sin archivo usa el editor. |
 
 Las rutas pueden ser relativas a la carpeta de la consola. Los valores de `--hasta` son `lexico`, `sintactico`, `semantico`, `intermedio`, `optimizacion` y `objeto`.
 
@@ -203,7 +216,7 @@ La terminal se comporta **igual que un `cmd` normal**: el IDE no le añade nada.
 cd C:\Leaf\src
 java generado.Leaf pruebas\SumaBasica.txt
 ```
-Esa línea ejecuta los `.class` de esa carpeta e imprime la salida completa del compilador (informe de errores y, si no hay errores, el código intermedio y el código intermedio optimizado). Si faltan archivos del compilador, verás el mismo error que en cualquier `cmd`. Con `--guardar` el compilador escribe además un archivo `.cuad` junto al programa, y con `--tres-dir` agrega la forma de tres direcciones.
+Esa línea ejecuta los `.class` de esa carpeta e imprime la salida completa del compilador (informe de errores y, si no hay errores, el código intermedio, el código intermedio optimizado y dónde quedaron el `.s` y el `.exe`, que el compilador genera siempre junto al programa). Si faltan archivos del compilador, verás el mismo error que en cualquier `cmd`. Con `--guardar` el compilador escribe además un archivo `.cuad` junto al programa, con `--tres-dir` agrega la forma de tres direcciones, con `--ejecutar` corre además el `.exe` y con `--sin-objeto` se detiene en los cuádruplos.
 
 ---
 
@@ -225,7 +238,7 @@ Cuando escribes en la terminal **Sistema** del IDE `java generado.Leaf <archivo>
 Todos los paneles se pueden **arrastrar**: suelta la cabecera de un panel sobre otro para formar pestañas, junto a un borde para dividir, o fuera de la ventana para convertirlo en una **ventana aparte** (útil con un segundo monitor).
 
 - El menú **⋮** de cada panel permite **separarlo a una ventana** o devolverlo.
-- Un panel cerrado con la **×** vuelve desde **Ver → Paneles**.
+- Un panel cerrado con la **×** vuelve desde **Ver → Paneles**. Una **fase** cerrada vuelve como pestaña junto a las demás fases que se vean (lo mismo cuando la muestra el modo demostración).
 - El Editor no se puede cerrar.
 
 ### Perspectivas
@@ -234,7 +247,7 @@ Una *perspectiva* es una disposición predefinida de los paneles. Se eligen en *
 | Perspectiva | Disposición |
 |---|---|
 | **Escritura** | Explorador, editor y consolas. Las fases ocultas. |
-| **Análisis** | Explorador, editor y las fases léxica, sintáctica y semántica en pestañas. (La que abre la primera vez.) |
+| **Análisis** | Explorador, editor y las fases léxica, sintáctica y semántica en pestañas. (La que abre la primera vez.) Si después se muestran el código intermedio, la optimización o el código objeto (por ejemplo, con la demostración), entran como pestañas en ese mismo grupo. |
 | **Síntesis** | Editor y, en columnas, código intermedio y optimización (para compararlos lado a lado) y código objeto. |
 | **Evaluación (3 pantallas)** | Pantalla 1: explorador, editor, consolas y las cuatro primeras fases (léxico, sintáctico, semántico e intermedio) en pestañas. Pantalla 2: Optimización. Pantalla 3: Código objeto. Con varios monitores, las ventanas 2 y 3 se abren en el segundo y tercer monitor; con uno solo, se abren encima del principal. |
 
@@ -252,7 +265,7 @@ Sirve para **explicar una compilación paso a paso**. Es **opcional**: siempre e
 
 **Activar:** botón **Demostración** de la barra, o *Compilar → Modo demostración*. Aparece una barra de controles y una línea de narración.
 
-El IDE compila el programa del editor y lo «reproduce» fase por fase: los tokens van apareciendo en la tabla, el árbol crece nodo por nodo, aparecen los símbolos, luego las cuádruplas y por último las cuádruplas optimizadas. La fase en curso lleva **▶** en su título, se pone al frente, y cada elemento marca su tramo en el editor.
+El IDE compila el programa del editor y lo «reproduce» fase por fase: los tokens van apareciendo en la tabla, el árbol crece nodo por nodo, aparecen los símbolos, luego las cuádruplas, las cuádruplas optimizadas y por último el código objeto, línea por línea. La fase en curso lleva **▶** en su título, se pone al frente, y cada elemento marca su tramo en el editor.
 
 | Control | Atajo | Qué hace |
 |---|---|---|
@@ -289,6 +302,7 @@ Para **empezar de cero**, cierra el IDE y borra esa carpeta (o solo el archivo q
 | Atajo | Acción |
 |---|---|
 | F5 | Compilar |
+| Ctrl+F5 | Ejecutar (genera el `.exe` y lo corre en la terminal Sistema) |
 | Ctrl+N / Ctrl+O / Ctrl+S | Nuevo / Abrir / Guardar |
 | Ctrl+Mayús+S | Guardar como |
 | Ctrl+Mayús+O | Abrir carpeta |
@@ -313,13 +327,15 @@ Para **empezar de cero**, cierra el IDE y borra esa carpeta (o solo el archivo q
 | La fase léxica dice «No se encuentra el compilador» o «No está …\Leaf.class» | Faltan archivos del compilador base en la carpeta elegida, o no está compilado. Regenera/compila el compilador en `C:\Leaf`, o usa **Compilar → Compilador → Copia del IDE (respaldo)**. |
 | La fase léxica dice que el compilador «no es compatible con el IDE» | El compilador de la carpeta cambió algo que el IDE usa (un nombre o un método). Usa la copia del IDE mientras tanto y avisa para adaptar el IDE. |
 | El explorador dice «Sin carpeta» | Usa *Archivo → Abrir carpeta…*. Si la carpeta guardada ya no existe, el IDE vuelve a pedirla. |
+| Al ejecutar, la consola Leaf dice «no se encontró gcc (MinGW)» | Instala MinGW (32 bits) y agrega su carpeta `bin` al PATH, o indica la ruta con la variable de entorno `LEAF_GCC` (por ejemplo `C:\MinGW\bin\gcc.exe`). Reinicia el IDE para que vea el PATH nuevo. |
+| Al ejecutar, MinGW dice «Permission denied» | El `.exe` anterior sigue abierto (por ejemplo, esperando un `ingresar` en la terminal Sistema o en otra ventana). Termínalo (Ctrl+C) y vuelve a ejecutar. |
 | Al arrancar sale un aviso de FlatLaf sobre «restricted method» | Es un aviso de Java sobre una biblioteca; no afecta al funcionamiento. |
 | Quiero volver a como estaba al principio | *Ver → Restaurar diseño*, o borra `%USERPROFILE%\.leafide\layouts\ultima.xml`. |
 
 ---
 
 ## 14. Lo que el IDE todavía no hace
-- **No ejecuta programas Leaf:** el comando `ejecutar` y la fase de **código objeto** aún no existen.
+- El código objeto no enlaza sus líneas con la tabla de cuádruplos ni con el editor (cada cuádruplo se ve como comentario en el `.s`).
 - La optimización no indica qué transformación produjo cada cuádrupla (el compilador no lo anota).
 - Edita **un archivo a la vez** (sin pestañas de documentos), y el explorador no crea, borra ni renombra archivos.
 - El explorador solo lista `.txt` y `.leaf`.

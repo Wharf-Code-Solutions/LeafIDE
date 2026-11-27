@@ -71,7 +71,7 @@ final class Disposiciones {
                 columnas(editor, SINTESIS, 0.75);
                 consolasAbajo(principal, 0.30);
                 // Al acoplar un panel junto a otro el docking los reparte por igual: se ajusta ya con la ventana armada.
-                repartirColumnas(principal, 0.12, 0.18, 0.30, 0.30, 0.10);
+                repartirColumnas(principal, 0.10, 0.21, 0.23, 0.23, 0.23);
             }
             case EVALUACION -> {
                 // Pantalla 1: el código y todo lo que se ve de la compilación hasta el código intermedio.
@@ -83,6 +83,36 @@ final class Disposiciones {
             }
         }
         Docking.bringToFront(editor);
+    }
+
+    /** {@code true} si el panel es el de una fase (y no el editor, el explorador o una consola). */
+    boolean esFase(PanelAcoplable panel) {
+        return indiceDeFase(panel) >= 0;
+    }
+
+    /**
+     * Acopla una fase que estaba cerrada (por ejemplo, el código intermedio en la perspectiva Análisis, que solo trae
+     * las fases de análisis) como pestaña junto a las fases que ya se ven: con la más cercana antes de ella, o si no con
+     * la más cercana después. Si no se ve ninguna, a la derecha del editor. Así nunca queda como un panel suelto.
+     */
+    void acoplarFase(PanelAcoplable panel) {
+        int k = indiceDeFase(panel);
+        if (k < 0 || panel.acoplado()) return;
+        PanelAcoplable vecina = null;
+        for (int i = k - 1; i >= 0 && vecina == null; i--) if (fases.acoplable(i).acoplado()) vecina = fases.acoplable(i);
+        for (int i = k + 1; i < fases.cantidad() && vecina == null; i++) if (fases.acoplable(i).acoplado()) vecina = fases.acoplable(i);
+        if (vecina != null) {
+            Docking.dock(panel, vecina, DockingRegion.CENTER);
+        } else if (editor.acoplado()) {
+            Docking.dock(panel, editor, DockingRegion.EAST, 0.55);
+        } else {
+            Docking.dock(panel, Docking.getMainWindow(), DockingRegion.EAST);
+        }
+    }
+
+    private int indiceDeFase(PanelAcoplable panel) {
+        for (int i = 0; i < fases.cantidad(); i++) if (fases.acoplable(i) == panel) return i;
+        return -1;
     }
 
     /**

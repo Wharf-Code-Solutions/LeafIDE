@@ -25,7 +25,7 @@ public final class ProveedorLeafV1 implements ProveedorCompilador {
             new FaseSemantica(),
             new FaseIntermedio(),
             new FaseOptimizacion(),
-            new FaseNoImplementada(FASE_OBJETO, "Código objeto", List.of(FASE_OPTIMIZACION)));
+            new FaseObjeto());
 
     private final LenguajeDef lenguaje = LenguajeLeaf.cargar();
 

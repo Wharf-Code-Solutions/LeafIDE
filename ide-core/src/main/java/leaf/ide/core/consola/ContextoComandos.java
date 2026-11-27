@@ -39,4 +39,16 @@ public interface ContextoComandos {
 
     /** Borra la pantalla de la consola Leaf. */
     void limpiarPantalla();
+
+    /** El texto que hay ahora en el editor (con los cambios sin guardar). */
+    String textoEditor();
+
+    /** El archivo del editor; {@code null} si es un documento nuevo que nunca se guardó. */
+    Path archivoEditor();
+
+    /**
+     * Ejecuta el programa en la terminal Sistema y la pone al frente (ahí se ve su salida y se escribe lo que pida
+     * {@code ingresar}). Lanza {@link ErrorDeComando} si la terminal ya tiene un programa en marcha.
+     */
+    void ejecutarEnSistema(Path ejecutable);
 }

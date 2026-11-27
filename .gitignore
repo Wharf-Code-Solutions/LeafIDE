@@ -23,3 +23,11 @@ $RECYCLE.BIN/
 
 # --- Copia original del compilador (sobrantes: .class, .idea). No se versiona. ---
 compiler-origen/
+
+# --- Salida del código objeto (.s y .exe junto a cada programa, al ejecutar) ---
+# Los .s de ejemplos/esperado/ son dorados y sí se versionan.
+*.exe
+*.cuad
+ejemplos/validos/*.s
+ejemplos/con-errores/*.s
+ejemplos/origen/*.s

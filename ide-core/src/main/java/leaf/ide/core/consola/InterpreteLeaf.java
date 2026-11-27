@@ -25,6 +25,7 @@ import leaf.api.Fila;
 import leaf.api.OpcionesCompilacion;
 import leaf.api.ResultadoFase;
 import leaf.ide.core.ArchivosLeaf;
+import leaf.ide.core.ConstructorEjecutable;
 import leaf.ide.core.EventBus;
 import leaf.ide.core.Informe;
 import leaf.ide.core.NombresFase;
@@ -169,9 +170,12 @@ public final class InterpreteLeaf {
                 a -> artefacto(a, "optimizacion", "optimizado [archivo]",
                         f -> tabla(f, "No hay código optimizado: el programa tiene errores (usa 'errores') o el compilador aún no optimiza.")));
         agregar("errores", List.of(), "errores [archivo]", "Compila todo y muestra solo el informe de errores.", "", this::errores);
-        agregar("ejecutar", List.of(), "ejecutar", "Ejecuta el programa (todavía no disponible).", "",
-                a -> "Todavía no se puede ejecutar el programa: el compilador aún no genera código (llega con el hito M10).\n"
-                        + "Usa 'compilar' para analizarlo.");
+        agregar("ejecutar", List.of(), "ejecutar [archivo]",
+                "Compila, genera el .exe con MinGW y lo ejecuta en la terminal Sistema.",
+                "Sin archivo usa el editor (con sus cambios sin guardar). El .s y el .exe se escriben junto al archivo\n"
+                        + "(un documento nuevo, en la carpeta temporal leafide) y se sobrescriben cada vez, igual que con\n"
+                        + "'java generado.Leaf <archivo>'. Lo que pida 'ingresar' se escribe en la terminal Sistema.",
+                this::ejecutar);
 
         agregar("abrir", List.of(), "abrir <ruta>", "Abre un archivo en el editor.", "", this::abrir);
         agregar("guardar", List.of(), "guardar [ruta]", "Guarda el editor (en su archivo actual, o en la ruta indicada).", "", this::guardar);
@@ -295,6 +299,59 @@ public final class InterpreteLeaf {
             throw new ErrorDeComando("No se pudo leer el archivo: " + ruta);
         }
         return pipeline.ejecutar(0, codigo, opciones);
+    }
+
+    // ---------- ejecutar ----------
+
+    private String ejecutar(List<String> args) {
+        Argumentos a = analizar(args, Set.of());
+        if (a.posicionales().size() > 1) throw new ErrorDeComando("Demasiados argumentos. Uso: ejecutar [archivo]");
+        if (!(ctx.proveedor() instanceof ConstructorEjecutable constructor)) {
+            throw new ErrorDeComando("Este compilador no puede generar el ejecutable.");
+        }
+        String codigo;
+        Path fuente;
+        List<ResultadoFase> resultados;
+        if (a.posicionales().isEmpty()) {
+            resultados = ctx.compilarEditor(OpcionesCompilacion.porDefecto(), true);
+            codigo = ctx.textoEditor();
+            fuente = ctx.archivoEditor() != null ? ctx.archivoEditor() : fuenteTemporal();
+        } else {
+            fuente = resolver(a.posicionales().get(0));
+            try {
+                codigo = ArchivosLeaf.leer(fuente);
+            } catch (IOException e) {
+                throw new ErrorDeComando("No se pudo leer el archivo: " + fuente);
+            }
+            resultados = pipeline.ejecutar(0, codigo, OpcionesCompilacion.porDefecto());
+        }
+
+        boolean hayErrores = resultados.stream().anyMatch(r -> !r.diagnosticos().isEmpty());
+        if (hayErrores) throw new ErrorDeComando(Informe.de(resultados) + "No se ejecuta: el programa tiene errores.");
+        ResultadoFase objeto = resultados.stream().filter(r -> r.faseId().equals("objeto")).findFirst().orElse(null);
+        if (objeto == null || objeto.estado() != Estado.OK) {
+            throw new ErrorDeComando("No se ejecuta: no hay código objeto"
+                    + (objeto == null ? "." : " (fase " + NombresFase.de("objeto") + ": " + objeto.estado() + ")."));
+        }
+
+        ConstructorEjecutable.Resultado e = constructor.construirEjecutable(codigo, fuente);
+        StringBuilder sb = new StringBuilder();
+        if (e.ensamblador() != null) sb.append("Ensamblador: ").append(e.ensamblador()).append('\n');
+        if (!e.exito()) throw new ErrorDeComando(sb + e.mensaje());
+        sb.append("Ejecutable:  ").append(e.ejecutable()).append('\n');
+        ctx.ejecutarEnSistema(e.ejecutable());
+        return sb.append("El programa se ejecuta en la terminal Sistema (ahí se escribe lo que pida 'ingresar').\n").toString();
+    }
+
+    /** Dónde van el .s y el .exe de un documento que nunca se guardó: {@code <temporal>/leafide/programa.leaf}. */
+    private static Path fuenteTemporal() {
+        Path carpeta = Path.of(System.getProperty("java.io.tmpdir"), "leafide");
+        try {
+            Files.createDirectories(carpeta);
+        } catch (IOException e) {
+            throw new ErrorDeComando("No se pudo crear la carpeta " + carpeta + ": " + e.getMessage());
+        }
+        return carpeta.resolve("programa.leaf");
     }
 
     private String idDeFase(String texto) {

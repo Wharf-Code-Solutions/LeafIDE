@@ -12,12 +12,22 @@ import leaf.ide.core.Pipeline;
 /** El IDE falso: guarda lo que le pidieron los comandos y compila el "editor" con el compilador de prueba. */
 final class ContextoDePrueba implements ContextoComandos {
 
-    final ProveedorCompilador proveedor = ProveedorDePrueba.crear();
+    final ProveedorCompilador proveedor;
     final List<String> llamadas = new ArrayList<>();
     String codigoDelEditor = "definir $x";
     OpcionesCompilacion ultimasOpciones;
     boolean ultimoActualizar;
     RuntimeException fallar; // si no es null, el siguiente nuevo/abrir/guardar lo lanza
+    Path archivoDelEditor; // null = documento nuevo
+    boolean terminalOcupada; // la terminal Sistema tiene un programa en marcha
+
+    ContextoDePrueba() {
+        this(ProveedorDePrueba.crear());
+    }
+
+    ContextoDePrueba(ProveedorCompilador proveedor) {
+        this.proveedor = proveedor;
+    }
 
     @Override public ProveedorCompilador proveedor() { return proveedor; }
 
@@ -44,6 +54,14 @@ final class ContextoDePrueba implements ContextoComandos {
     @Override public List<String> perspectivas() { return List.of("escritura", "analisis"); }
     @Override public void cambiarPerspectiva(String id) { llamadas.add("perspectiva:" + id); }
     @Override public void limpiarPantalla() { llamadas.add("limpiar"); }
+    @Override public String textoEditor() { return codigoDelEditor; }
+    @Override public Path archivoEditor() { return archivoDelEditor; }
+
+    @Override
+    public void ejecutarEnSistema(Path ejecutable) {
+        if (terminalOcupada) throw new ErrorDeComando("La terminal Sistema tiene un programa en marcha.");
+        llamadas.add("ejecutarEnSistema:" + ejecutable);
+    }
 
     private void comprobar() {
         if (fallar != null) throw fallar;

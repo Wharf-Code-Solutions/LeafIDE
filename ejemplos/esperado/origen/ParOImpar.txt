@@ -8,6 +8,6 @@ semantico: CON_ERRORES
   tabla "Traza de ámbitos": 7 filas
 intermedio: OMITIDA
 optimizacion: OMITIDA
-objeto: NO_IMPLEMENTADA
+objeto: OMITIDA
 diagnosticos:
   semantico L2:C42 - Incompatibilidad de tipos: Intentas guardar un 'decimal' en una variable definida como 'entero'.

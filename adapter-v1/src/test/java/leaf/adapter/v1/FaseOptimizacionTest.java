@@ -49,9 +49,6 @@ class FaseOptimizacionTest {
                 .filter(x -> x.id().equals("optimizacion")).findFirst().orElseThrow();
         assertTrue(f.implementada());
         assertEquals(List.of("intermedio"), f.dependeDe());
-        FaseCompilacion objeto = new ProveedorLeafV1().fases().stream()
-                .filter(x -> x.id().equals("objeto")).findFirst().orElseThrow();
-        assertEquals(false, objeto.implementada(), "el código objeto sigue pendiente");
     }
 
     @Test

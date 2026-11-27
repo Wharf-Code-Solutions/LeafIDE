@@ -4,7 +4,8 @@ rem  Actualiza la COPIA DE RESPALDO del compilador que lleva el IDE
 rem  (compiler\) desde un clon del repositorio Leaf.
 rem    scripts\actualizar-compilador.bat <carpeta-del-clon>
 rem  Copia src\Leaf.jjt y TODOS los .java de src\generado\ (los hechos
-rem  a mano: hoy son 12) y regenera el parser (necesita jjtree y javacc
+rem  a mano: hoy son 15) y los .c (leaf_runtime.c, a
+rem  compiler\src\main\resources\generado) y regenera el parser (necesita jjtree y javacc
 rem  en el PATH). NO toca ServicioCompilacion ni ResultadoCompilacion,
 rem  que son del IDE. Solo LEE el clon; nunca lo modifica.
 rem  Usa un clon limpio (git clone): si apuntas a tu carpeta de trabajo,
@@ -40,6 +41,16 @@ for %%F in ("%CLON%\src\generado\*.java") do (
     set /a N+=1
 )
 echo       %N% archivos .java copiados.
+rem Recursos que el compilador lee del classpath (hoy leaf_runtime.c, la
+rem biblioteca de apoyo del codigo objeto): van en resources\generado.
+set "RECURSOS=%RAIZ%\compiler\src\main\resources\generado"
+set /a R=0
+for %%F in ("%CLON%\src\generado\*.c") do (
+    if not exist "%RECURSOS%" mkdir "%RECURSOS%"
+    copy /y "%%~fF" "%RECURSOS%\%%~nxF" >nul || exit /b 1
+    set /a R+=1
+)
+echo       %R% archivos .c copiados a resources\generado.
 
 echo [2/3] Regenerando el parser...
 call "%~dp0regenerar-parser.bat" || exit /b 1

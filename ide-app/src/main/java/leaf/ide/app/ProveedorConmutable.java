@@ -1,11 +1,14 @@
 package leaf.ide.app;
 
+import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 import leaf.api.ContextoCompilacion;
 import leaf.api.Diagnostico;
@@ -17,6 +20,7 @@ import leaf.api.ProveedorCompilador;
 import leaf.api.Rango;
 import leaf.api.ResultadoFase;
 import leaf.api.Severidad;
+import leaf.ide.core.ConstructorEjecutable;
 import leaf.ide.core.SelectorCompilador;
 
 /**
@@ -27,8 +31,10 @@ import leaf.ide.core.SelectorCompilador;
  * Con el de la carpeta, cada compilación revisa si cambiaron sus {@code .class}; si cambiaron (o se borró alguno), se
  * vuelve a cargar. Si no se puede cargar, la primera fase termina en «fallo interno» con el motivo y las demás se
  * omiten: el IDE nunca esconde el problema usando su copia por su cuenta.
+ * <p>
+ * El {@code .exe} también se construye con el compilador elegido ({@link #construirEjecutable}).
  */
-final class ProveedorConmutable implements ProveedorCompilador, SelectorCompilador {
+final class ProveedorConmutable implements ProveedorCompilador, SelectorCompilador, ConstructorEjecutable {
 
     private static final String CLASE_PROVEEDOR = "leaf.adapter.v1.ProveedorLeafV1";
 
@@ -82,6 +88,37 @@ final class ProveedorConmutable implements ProveedorCompilador, SelectorCompilad
         if (!usaCarpeta) return delIde.version() + " · copia del IDE";
         Path clases = UbicacionCompilador.clases(carpeta);
         return UbicacionCompilador.commit(clases).map(c -> c + " · ").orElse("") + clases;
+    }
+
+    // ---------- ConstructorEjecutable ----------
+
+    /**
+     * Llama a {@code generado.ServicioCompilacion.construirEjecutable} del compilador elegido. Va por reflexión porque
+     * el de la carpeta vive en otro cargador de clases: por eso ese método solo devuelve tipos de Java (un mapa).
+     */
+    @Override
+    public ConstructorEjecutable.Resultado construirEjecutable(String codigo, Path fuente) {
+        Object a = actual();
+        if (a instanceof String error) return new ConstructorEjecutable.Resultado(false, null, null, error);
+        ClassLoader cargador = a.getClass().getClassLoader();
+        Map<?, ?> r;
+        try {
+            r = (Map<?, ?>) Class.forName("generado.ServicioCompilacion", true, cargador)
+                    .getMethod("construirEjecutable", String.class, File.class)
+                    .invoke(null, codigo, fuente.toFile());
+        } catch (InvocationTargetException e) {
+            return new ConstructorEjecutable.Resultado(false, null, null,
+                    "No se pudo generar el ejecutable: " + motivo(e.getCause() != null ? e.getCause() : e));
+        } catch (ReflectiveOperationException | LinkageError | ClassCastException e) {
+            return new ConstructorEjecutable.Resultado(false, null, null,
+                    "El compilador en uso no puede generar el ejecutable: " + motivo(e));
+        }
+        return new ConstructorEjecutable.Resultado("true".equals(r.get("exito")), ruta(r.get("ensamblador")),
+                ruta(r.get("ejecutable")), String.valueOf(r.get("mensaje")));
+    }
+
+    private static Path ruta(Object texto) {
+        return texto == null ? null : Path.of(texto.toString());
     }
 
     // ---------- elegir el compilador de cada compilación ----------

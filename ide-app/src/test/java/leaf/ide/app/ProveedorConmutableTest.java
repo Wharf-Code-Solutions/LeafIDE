@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -16,9 +18,11 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import leaf.api.ArtefactoTexto;
 import leaf.api.ResultadoFase;
 import leaf.api.Estado;
 import leaf.api.ProveedorCompilador;
+import leaf.ide.core.ConstructorEjecutable;
 import leaf.ide.core.EventBus;
 import leaf.ide.core.Pipeline;
 import leaf.ide.core.RegistroProveedores;
@@ -46,7 +50,7 @@ class ProveedorConmutableTest {
         proveedor = new ProveedorConmutable(delIde, true, leaf);
     }
 
-    /** Copia generado/*.class del compilador del IDE, salvo ServicioCompilacion y ResultadoCompilacion (no están en Leaf). */
+    /** Copia generado/*.class y leaf_runtime.c del compilador del IDE, salvo ServicioCompilacion y ResultadoCompilacion (no están en Leaf). */
     private static void copiarClasesDelCompilador(Path destino) throws IOException, URISyntaxException, ClassNotFoundException {
         Path origen = Path.of(Class.forName("generado.Leaf").getProtectionDomain().getCodeSource().getLocation().toURI());
         if (Files.isDirectory(origen)) {
@@ -62,7 +66,8 @@ class ProveedorConmutableTest {
         try (Stream<Path> s = Files.list(desde)) {
             for (Path p : s.toList()) {
                 String n = p.getFileName().toString();
-                if (!n.endsWith(".class") || n.startsWith("ServicioCompilacion") || n.startsWith("ResultadoCompilacion")) continue;
+                boolean delCompilador = n.endsWith(".class") || n.endsWith(".c"); // .c: leaf_runtime.c, como en C:\Leaf\src
+                if (!delCompilador || n.startsWith("ServicioCompilacion") || n.startsWith("ResultadoCompilacion")) continue;
                 try (InputStream in = Files.newInputStream(p)) {
                     Files.copy(in, destino.resolve(n));
                 }
@@ -131,10 +136,81 @@ class ProveedorConmutableTest {
     }
 
     @Test
-    void conElCompiladorDeLaCarpetaSeVeSuOptimizacion() {
+    void conElCompiladorDeLaCarpetaSeVeSuOptimizacionYSuCodigoObjeto() {
         List<ResultadoFase> r = compilar("definir $a como entero con valor de 2 + 3.\nmostrar($a).");
         assertEquals(Estado.OK, fase(r, "optimizacion").estado(), fase(r, "optimizacion").diagnosticos().toString());
-        assertEquals(Estado.NO_IMPLEMENTADA, fase(r, "objeto").estado());
+        ResultadoFase objeto = fase(r, "objeto");
+        assertEquals(Estado.OK, objeto.estado(), objeto.diagnosticos().toString());
+        String s = ((ArtefactoTexto) objeto.artefactos().get(0)).contenido();
+        assertTrue(s.contains(".intel_syntax noprefix") && s.contains("# $a = 5"), s);
+    }
+
+    @Test
+    void unCompiladorSinGeneradorDeObjetoSoloFallaEnElCodigoObjeto() throws IOException {
+        Files.delete(generado.resolve("GeneradorCodigoObjeto.class"));
+
+        List<ResultadoFase> r = compilar(VALIDO);
+        assertEquals(Estado.OK, fase(r, "optimizacion").estado(), "la optimización se sigue viendo");
+        ResultadoFase objeto = fase(r, "objeto");
+        assertEquals(Estado.FALLO_INTERNO, objeto.estado());
+        assertTrue(objeto.diagnosticos().get(0).mensaje().contains("GeneradorCodigoObjeto"), objeto.diagnosticos().toString());
+    }
+
+    @Test
+    void laBibliotecaDeApoyoSaleDeLaCarpetaYNoDeLaCopiaDelIde() throws Exception {
+        compilar(VALIDO);
+        ClassLoader cargador = proveedor.cargadorEnUso();
+        URL url = cargador.getResource("generado/leaf_runtime.c");
+        assertNotNull(url);
+        assertEquals(generado.resolve("leaf_runtime.c").toUri(), url.toURI());
+
+        Files.delete(generado.resolve("leaf_runtime.c"));
+        assertNull(cargador.getResource("generado/leaf_runtime.c"), "sin el archivo en la carpeta no se usa el del IDE");
+        assertNotNull(cargador.getResource("VERSION-IMPORTADA.txt"), "lo que no es de generado/ sigue saliendo del IDE");
+    }
+
+    @Test
+    void conErroresNoSeConstruyeElEjecutable(@TempDir Path programa) {
+        ConstructorEjecutable.Resultado r = proveedor.construirEjecutable("definir $a como entero con valor de \"x\".",
+                programa.resolve("malo.leaf"));
+        assertFalse(r.exito());
+        assertTrue(r.mensaje().contains("error"), r.mensaje());
+        assertNull(r.ejecutable());
+        assertFalse(Files.exists(programa.resolve("malo.s")), "con errores no se escribe nada");
+    }
+
+    @Test
+    void unaCarpetaRotaNoConstruyeYLoExplica(@TempDir Path programa) throws IOException {
+        Files.delete(generado.resolve("Leaf.class"));
+        ConstructorEjecutable.Resultado r = proveedor.construirEjecutable(VALIDO, programa.resolve("p.leaf"));
+        assertFalse(r.exito());
+        assertTrue(r.mensaje().contains("Leaf.class"), r.mensaje());
+    }
+
+    @Test
+    void construyeYEjecutaElExeConElCompiladorDeLaCarpeta(@TempDir Path programa) throws Exception {
+        assumeTrue(MinGW.disponible(), "no hay MinGW (gcc) en este equipo");
+        construirYEjecutar(programa);
+    }
+
+    @Test
+    void construyeYEjecutaElExeConLaCopiaDelIde(@TempDir Path programa) throws Exception {
+        assumeTrue(MinGW.disponible(), "no hay MinGW (gcc) en este equipo");
+        proveedor.usarCopiaDelIde();
+        construirYEjecutar(programa);
+    }
+
+    private void construirYEjecutar(Path programa) throws Exception {
+        Path fuente = programa.resolve("suma.leaf");
+        String codigo = "definir $a como entero con valor de 2 + 3.\nmostrar(\"Resultado: \", $a * 4).";
+
+        ConstructorEjecutable.Resultado r = proveedor.construirEjecutable(codigo, fuente);
+
+        assertTrue(r.exito(), r.mensaje());
+        assertEquals(programa.resolve("suma.s").toAbsolutePath(), r.ensamblador());
+        assertEquals(programa.resolve("suma.exe").toAbsolutePath(), r.ejecutable());
+        assertTrue(Files.readString(r.ensamblador()).contains(".intel_syntax noprefix"));
+        assertEquals("Resultado: 20", MinGW.ejecutar(r.ejecutable(), "").strip());
     }
 
     @Test

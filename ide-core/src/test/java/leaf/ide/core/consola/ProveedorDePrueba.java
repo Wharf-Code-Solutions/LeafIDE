@@ -1,5 +1,7 @@
 package leaf.ide.core.consola;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 import leaf.api.Artefacto;
@@ -18,10 +20,12 @@ import leaf.api.ProveedorCompilador;
 import leaf.api.Rango;
 import leaf.api.ResultadoFase;
 import leaf.api.Severidad;
+import leaf.ide.core.ConstructorEjecutable;
 
 /**
- * Compilador falso con las seis fases de Leaf (las tres últimas "próximamente"). El código decide el resultado:
- * si contiene {@code LEXERR} falla el léxico, con {@code SINERR} el sintáctico y con {@code SEMERR} el semántico.
+ * Compilador falso con las seis fases de Leaf (las tres últimas "próximamente", salvo con {@link #conCodigoObjeto}).
+ * El código decide el resultado: si contiene {@code LEXERR} falla el léxico, con {@code SINERR} el sintáctico y con
+ * {@code SEMERR} el semántico.
  */
 final class ProveedorDePrueba {
 
@@ -54,6 +58,43 @@ final class ProveedorDePrueba {
     }
 
     static ProveedorCompilador crear() {
+        return crear(false);
+    }
+
+    /** Las seis fases implementadas (el código objeto da un texto) y además sabe construir el .exe. */
+    static ConEjecutable conCodigoObjeto() {
+        return new ConEjecutable(crear(true));
+    }
+
+    /** Proveedor que además construye el .exe: anota lo que le piden y responde con {@link #respuesta}. */
+    static final class ConEjecutable implements ProveedorCompilador, ConstructorEjecutable {
+        private final ProveedorCompilador base;
+        final List<String> pedidos = new ArrayList<>();
+        Resultado respuesta;
+
+        ConEjecutable(ProveedorCompilador base) { this.base = base; }
+
+        @Override public String nombre() { return base.nombre(); }
+        @Override public String version() { return base.version(); }
+        @Override public int apiVersion() { return base.apiVersion(); }
+        @Override public List<FaseCompilacion> fases() { return base.fases(); }
+        @Override public LenguajeDef lenguaje() { return base.lenguaje(); }
+
+        @Override
+        public Resultado construirEjecutable(String codigo, Path fuente) {
+            pedidos.add(codigo + "@" + fuente);
+            if (respuesta != null) return respuesta;
+            Path s = fuente.resolveSibling("programa.s");
+            Path exe = fuente.resolveSibling("programa.exe");
+            return new Resultado(true, s, exe, "Ejecutable generado");
+        }
+    }
+
+    private static Function<String, ResultadoFase> ok(String fase, Artefacto artefacto) {
+        return c -> new ResultadoFase(fase, Estado.OK, List.of(), List.of(artefacto), 0);
+    }
+
+    private static ProveedorCompilador crear(boolean todas) {
         List<FaseCompilacion> fases = List.of(
                 new FaseDePrueba("lexico", "Análisis léxico", List.of(), c -> resultado("lexico", c, "LEXERR", 1, 1, "símbolo inválido",
                         List.of(new ArtefactoTabla("Tokens", List.of("#", "Lexema"), List.of(
@@ -66,9 +107,12 @@ final class ProveedorDePrueba {
                         List.of(new ArtefactoTabla("Tabla de símbolos", List.of("Nombre", "Tipo"), List.of(
                                         new Fila("s1", List.of("$x", "entero"), Rango.punto(1, 0), null, "Global"))),
                                 new ArtefactoTabla("Traza de ámbitos", List.of("#", "Evento"), List.of())))),
-                new FaseDePrueba("intermedio", "Código intermedio (cuádruplos)", List.of("semantico"), null),
-                new FaseDePrueba("optimizacion", "Optimización", List.of("intermedio"), null),
-                new FaseDePrueba("objeto", "Código objeto", List.of("optimizacion"), null));
+                new FaseDePrueba("intermedio", "Código intermedio (cuádruplos)", List.of("semantico"),
+                        todas ? ok("intermedio", new ArtefactoTabla("Cuádruplos", List.of("op"), List.of())) : null),
+                new FaseDePrueba("optimizacion", "Optimización", List.of("intermedio"),
+                        todas ? ok("optimizacion", new ArtefactoTabla("Cuádruplos optimizados", List.of("op"), List.of())) : null),
+                new FaseDePrueba("objeto", "Código objeto", List.of("optimizacion"),
+                        todas ? ok("objeto", new ArtefactoTexto("Ensamblador (.s)", "asm", "_main:\n    ret\n", null)) : null));
         return new ProveedorCompilador() {
             @Override public String nombre() { return "Leaf"; }
             @Override public String version() { return "1.0"; }

@@ -8,7 +8,7 @@ semantico: OK
   tabla "Traza de ámbitos": 5 filas
 intermedio: OMITIDA
 optimizacion: OMITIDA
-objeto: NO_IMPLEMENTADA
+objeto: OMITIDA
 diagnosticos:
   lexico L3:C20 - Carácter no reconocido: '@'.
   sintactico L3:C17 - Falta "." al final de la instrucción antes de "5".

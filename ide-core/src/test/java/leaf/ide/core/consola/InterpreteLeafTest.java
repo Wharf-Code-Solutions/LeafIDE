@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import leaf.ide.core.ConstructorEjecutable;
 import leaf.ide.core.EventBus;
 import leaf.ide.core.Informe;
 import leaf.ide.core.Pipeline;
@@ -358,9 +359,96 @@ class InterpreteLeafTest {
         assertTrue(falla("tema").texto().contains("Uso: tema"));
     }
 
+    // ---------- ejecutar ----------
+
+    private ProveedorDePrueba.ConEjecutable conEjecutable() {
+        ProveedorDePrueba.ConEjecutable p = ProveedorDePrueba.conCodigoObjeto();
+        ctx = new ContextoDePrueba(p);
+        ctx.codigoDelEditor = "definir $x";
+        interprete = new InterpreteLeaf(ctx, carpeta);
+        return p;
+    }
+
     @Test
-    void ejecutarAvisaQueTodaviaNoExiste() {
-        assertTrue(ok("ejecutar").texto().contains("M10"));
+    void ejecutarConstruyeElExeJuntoAlArchivoYLoCorreEnLaTerminalSistema() {
+        ProveedorDePrueba.ConEjecutable p = conEjecutable();
+        ctx.archivoDelEditor = carpeta.resolve("prog.leaf");
+
+        String salida = ok("ejecutar").texto();
+
+        assertEquals(List.of("definir $x@" + carpeta.resolve("prog.leaf")), p.pedidos, "el texto del editor, junto a su archivo");
+        assertEquals(List.of("compilarEditor", "ejecutarEnSistema:" + carpeta.resolve("programa.exe")), ctx.llamadas);
+        assertTrue(ctx.ultimoActualizar, "las pestañas quedan como al compilar");
+        assertTrue(salida.contains("Ensamblador: " + carpeta.resolve("programa.s")), salida);
+        assertTrue(salida.contains("Ejecutable:  " + carpeta.resolve("programa.exe")), salida);
+        assertTrue(salida.contains("terminal Sistema"), salida);
+    }
+
+    @Test
+    void unDocumentoNuevoSeConstruyeEnLaCarpetaTemporal() {
+        ProveedorDePrueba.ConEjecutable p = conEjecutable();
+
+        ok("ejecutar");
+
+        Path esperado = Path.of(System.getProperty("java.io.tmpdir"), "leafide", "programa.leaf");
+        assertEquals(List.of("definir $x@" + esperado), p.pedidos);
+        assertTrue(Files.isDirectory(esperado.getParent()));
+    }
+
+    @Test
+    void ejecutarUnArchivoNoTocaElEditor() throws IOException {
+        ProveedorDePrueba.ConEjecutable p = conEjecutable();
+        Path prog = archivo("otro.leaf", "mostrar(1).");
+
+        ok("ejecutar otro.leaf");
+
+        assertEquals(List.of("mostrar(1).@" + prog), p.pedidos);
+        assertEquals(List.of("ejecutarEnSistema:" + carpeta.resolve("programa.exe")), ctx.llamadas);
+    }
+
+    @Test
+    void conErroresNoSeConstruyeNiSeEjecuta() {
+        ProveedorDePrueba.ConEjecutable p = conEjecutable();
+        ctx.codigoDelEditor = "SEMERR";
+
+        String salida = falla("ejecutar").texto();
+
+        assertTrue(salida.contains("Se encontraron 1 error(es)"), salida);
+        assertTrue(salida.contains("No se ejecuta: el programa tiene errores."), salida);
+        assertTrue(p.pedidos.isEmpty());
+        assertEquals(List.of("compilarEditor"), ctx.llamadas);
+    }
+
+    @Test
+    void siMinGwFallaSeDiceYNoSeEjecuta() {
+        ProveedorDePrueba.ConEjecutable p = conEjecutable();
+        p.respuesta = new ConstructorEjecutable.Resultado(false, carpeta.resolve("a.s"), carpeta.resolve("a.exe"),
+                "Aviso: no se encontró gcc (MinGW)");
+
+        String salida = falla("ejecutar").texto();
+
+        assertTrue(salida.contains("Ensamblador: " + carpeta.resolve("a.s")), salida);
+        assertTrue(salida.contains("no se encontró gcc"), salida);
+        assertEquals(List.of("compilarEditor"), ctx.llamadas, "no se lanza nada en la terminal");
+    }
+
+    @Test
+    void siLaTerminalEstaOcupadaSeAvisa() {
+        conEjecutable();
+        ctx.terminalOcupada = true;
+        assertTrue(falla("ejecutar").texto().contains("programa en marcha"));
+    }
+
+    @Test
+    void sinCodigoObjetoNoSeEjecuta() {
+        // El proveedor de siempre: las fases de síntesis siguen "próximamente" y no sabe construir el .exe
+        assertTrue(falla("ejecutar").texto().contains("no puede generar el ejecutable"));
+    }
+
+    @Test
+    void ejecutarConDemasiadosArgumentosExplicaElUso() {
+        conEjecutable();
+        assertTrue(falla("ejecutar a b").texto().contains("Uso: ejecutar [archivo]"));
     }
 
     @Test

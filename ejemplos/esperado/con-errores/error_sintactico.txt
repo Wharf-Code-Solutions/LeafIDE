@@ -8,7 +8,7 @@ semantico: OK
   tabla "Traza de ámbitos": 4 filas
 intermedio: OMITIDA
 optimizacion: OMITIDA
-objeto: NO_IMPLEMENTADA
+objeto: OMITIDA
 diagnosticos:
   sintactico L3:C21 - Bloque abierto con ">" en la línea 3 nunca fue cerrado con "<".
   sintactico L4:C23 - Fin de archivo inesperado. Revisa si olvidaste colocar un "<" para cerrar un bloque, un paréntesis ")" o una instrucción con ".".

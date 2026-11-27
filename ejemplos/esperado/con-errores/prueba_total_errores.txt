@@ -8,7 +8,7 @@ semantico: CON_ERRORES
   tabla "Traza de ámbitos": 30 filas
 intermedio: OMITIDA
 optimizacion: OMITIDA
-objeto: NO_IMPLEMENTADA
+objeto: OMITIDA
 diagnosticos:
   lexico L14:C27 - Carácter no reconocido: '='.
   lexico L17:C22 - Carácter no reconocido: ';'.

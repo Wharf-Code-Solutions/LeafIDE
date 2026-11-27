@@ -8,7 +8,7 @@ semantico: CON_ERRORES
   tabla "Traza de ámbitos": 138 filas
 intermedio: OMITIDA
 optimizacion: OMITIDA
-objeto: NO_IMPLEMENTADA
+objeto: OMITIDA
 diagnosticos:
   semantico L220:C5 - Uso de variable fantasma: '$x' no ha sido declarada.
   semantico L220:C21 - Uso de variable fantasma: '$x' no ha sido declarada.

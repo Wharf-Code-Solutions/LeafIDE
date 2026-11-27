@@ -289,6 +289,10 @@ final class VentanaPrincipal extends JFrame {
         compilar.setToolTipText("Compilar (F5): ejecuta el comando 'compilar' de la consola Leaf");
         compilar.addActionListener(e -> compilar());
         barra.add(compilar);
+        JButton ejecutar = new JButton("▷ Ejecutar");
+        ejecutar.setToolTipText("Ejecutar (Ctrl+F5): genera el .exe con MinGW y lo corre en la terminal Sistema");
+        ejecutar.addActionListener(e -> ejecutar());
+        barra.add(ejecutar);
         barra.addSeparator();
         barra.add(enVivo);
         barra.add(resaltado);
@@ -330,6 +334,7 @@ final class VentanaPrincipal extends JFrame {
 
         JMenu compilar = new JMenu("Compilar");
         compilar.add(item("Compilar", KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), this::compilar));
+        compilar.add(item("Ejecutar", KeyStroke.getKeyStroke(KeyEvent.VK_F5, ATAJO), this::ejecutar));
         compilar.addSeparator();
         menuSincronizar.setSelected(sincronizarTerminal);
         menuSincronizar.setToolTipText("Al ejecutar java generado.Leaf <archivo> en la terminal Sistema, el IDE abre ese archivo y muestra sus fases");
@@ -387,7 +392,31 @@ final class VentanaPrincipal extends JFrame {
 
     private JMenu menuPaneles() {
         JMenu m = new JMenu("Paneles");
-        for (PanelAcoplable p : disposiciones.todos()) m.add(new DockableMenuItem(p.getPersistentID(), p.titulo()));
+        Map<JCheckBoxMenuItem, PanelAcoplable> deFases = new java.util.LinkedHashMap<>();
+        for (PanelAcoplable p : disposiciones.todos()) {
+            if (disposiciones.esFase(p)) {
+                // Una fase cerrada vuelve como pestaña junto a las demás (el docking la pondría suelta)
+                JCheckBoxMenuItem i = new JCheckBoxMenuItem(p.titulo());
+                i.addActionListener(e -> {
+                    mostrar(p);
+                    i.setSelected(p.acoplado());
+                });
+                deFases.put(i, p);
+                m.add(i);
+            } else {
+                m.add(new DockableMenuItem(p.getPersistentID(), p.titulo()));
+            }
+        }
+        m.addMenuListener(new MenuListener() {
+            @Override public void menuSelected(MenuEvent e) {
+                deFases.forEach((i, p) -> {
+                    i.setText(p.titulo());
+                    i.setSelected(p.acoplado());
+                });
+            }
+            @Override public void menuDeselected(MenuEvent e) {}
+            @Override public void menuCanceled(MenuEvent e) {}
+        });
         return m;
     }
 
@@ -458,9 +487,15 @@ final class VentanaPrincipal extends JFrame {
         estado.setText("Perspectiva: " + p.nombre());
     }
 
-    /** Muestra el panel (lo acopla abajo si estaba cerrado) y lo pone al frente de su grupo de pestañas. */
+    /**
+     * Muestra el panel y lo pone al frente de su grupo de pestañas. Si estaba cerrado, una fase entra como pestaña junto
+     * a las demás fases (ver {@link Disposiciones#acoplarFase}); cualquier otro panel se acopla abajo.
+     */
     void mostrar(PanelAcoplable p) {
-        if (!p.acoplado()) Docking.dock(p, this, DockingRegion.SOUTH, 0.3);
+        if (!p.acoplado()) {
+            if (disposiciones.esFase(p)) disposiciones.acoplarFase(p);
+            else Docking.dock(p, this, DockingRegion.SOUTH, 0.3);
+        }
         Docking.bringToFront(p);
     }
 
@@ -542,6 +577,16 @@ final class VentanaPrincipal extends JFrame {
         mostrar(dockLeaf);
         SwingUtilities.invokeLater(terminalLeaf::enfocar);
         terminalLeaf.enviarLinea("compilar");
+    }
+
+    /**
+     * Ejecución pedida por el usuario (botón o Ctrl+F5): es el comando {@code ejecutar} de la consola Leaf. Compila, genera
+     * el {@code .s} y el {@code .exe} junto al archivo y corre el programa en la terminal Sistema.
+     */
+    void ejecutar() {
+        temporizador.stop();
+        mostrar(dockLeaf);
+        terminalLeaf.enviarLinea("ejecutar");
     }
 
     /** Análisis en vivo: no escribe en la consola ni cambia lo que el usuario está mirando. */
@@ -1044,6 +1089,29 @@ final class VentanaPrincipal extends JFrame {
         @Override
         public void limpiarPantalla() {
             SwingUtilities.invokeLater(terminalLeaf::limpiar);
+        }
+
+        @Override
+        public String textoEditor() {
+            return enLaVentana(editor::texto);
+        }
+
+        @Override
+        public Path archivoEditor() {
+            return enLaVentana(() -> archivoActual);
+        }
+
+        @Override
+        public void ejecutarEnSistema(Path ejecutable) {
+            enLaVentana(() -> {
+                if (sistema.enEjecucion()) {
+                    throw new ErrorDeComando("La terminal Sistema tiene un programa en marcha: termínalo (o Ctrl+C) y vuelve a ejecutar.");
+                }
+                mostrar(dockSistema);
+                terminalSistema.enviarLinea("\"" + ejecutable + "\"");
+                terminalSistema.enfocar(); // lo que pida ingresar se escribe ahí
+                return null;
+            });
         }
     }
 

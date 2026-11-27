@@ -11,8 +11,9 @@ rem                a generar el parser con jjtree y javacc (como se pide
 rem                en clase). Sin esta opcion copia tambien los .java que
 rem                genero JavaCC y no hace falta tener jjtree ni javacc.
 rem  --si          no pregunta antes de copiar.
-rem  Copia a <carpeta>\src\Leaf.jjt y <carpeta>\src\generado\, sin los dos
-rem  archivos propios del IDE (ServicioCompilacion y ResultadoCompilacion),
+rem  Copia a <carpeta>\src\Leaf.jjt y <carpeta>\src\generado\ (con
+rem  leaf_runtime.c), sin los dos archivos propios del IDE
+rem  (ServicioCompilacion y ResultadoCompilacion),
 rem  y despues compila con javac. No borra nada ni toca src\pruebas; los
 rem  archivos que ya existan se sobrescriben.
 rem ============================================================
@@ -101,6 +102,11 @@ if not defined REGENERAR (
     copy /y "%ORIGEN%\Leaf.jj" "%SRC%\generado\Leaf.jj" >nul || exit /b 1
 )
 echo       !COPIADOS! archivos .java copiados.
+rem La biblioteca de apoyo del codigo objeto (leaf_runtime.c) va junto a las clases
+for %%F in ("%RAIZ%\compiler\src\main\resources\generado\*.c") do (
+    copy /y "%%~fF" "%SRC%\generado\%%~nxF" >nul || exit /b 1
+    echo       %%~nxF copiado.
+)
 
 pushd "%SRC%" || exit /b 1
 if defined REGENERAR (
