@@ -16,6 +16,9 @@ Muestra a la vez el código, una consola de comandos y las fases de compilación
 ## Manual de usuario
 Todo lo que hace el IDE y cómo usarlo está en **[MANUAL.md](MANUAL.md)**.
 
+## Descargar LeafIDE.exe
+En **[Releases](https://github.com/Wharf-Code-Solutions/LeafIDE/releases)** está `LeafIDE-1.0.0-windows.zip`: descomprímelo y abre `LeafIDE\LeafIDE.exe`. No necesita Java (lo trae dentro). Para ejecutar programas hace falta MinGW de 32 bits.
+
 ## Requisitos
 - Windows 11
 - JDK 26 (`java -version` debe mostrar la versión 26)
@@ -27,6 +30,12 @@ Todo lo que hace el IDE y cómo usarlo está en **[MANUAL.md](MANUAL.md)**.
 scripts\ejecutar-ide.bat
 ```
 Compila sin pruebas y abre la ventana. Con `scripts\ejecutar-ide.bat rapido` abre lo ya compilado.
+
+Para tener un **`LeafIDE.exe`** que funcione sin Java instalado:
+```bat
+scripts\empaquetar-ide.bat
+```
+Crea la carpeta portable `dist\LeafIDE` (con su propio Java recortado, unos 80 MB). Se copia o se comprime en `.zip` y se abre con doble clic en `LeafIDE.exe`; para el escritorio, usa un acceso directo.
 
 Para compilar y correr todas las pruebas:
 ```bat

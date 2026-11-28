@@ -33,6 +33,7 @@ Este manual explica el **IDE**. La sintaxis del lenguaje Leaf no se explica aqu�
 No necesitas instalar Git, Maven ni JavaCC.
 
 ### Descargar
+- **Solo para usarlo (sin Java ni compilar):** en GitHub, sección **Releases**, descarga `LeafIDE-1.0.0-windows.zip`, descomprímelo y abre `LeafIDE\LeafIDE.exe` (ver [«LeafIDE.exe»](#leafideexe-carpeta-portable)).
 - Con Git: `git clone https://github.com/Wharf-Code-Solutions/LeafIDE.git C:\LeafIDE`
 - O con el botón **Code → Download ZIP** de GitHub y descomprimiendo.
 
@@ -45,10 +46,20 @@ Abre la carpeta `scripts` y ejecuta **`ejecutar-ide.bat`** (doble clic, o desde 
 - Con **`scripts\ejecutar-ide.bat rapido`** abre el IDE sin volver a compilar (usa lo ya compilado).
 - Si algo falla, mira la sección [Problemas frecuentes](#13-problemas-frecuentes).
 
+### LeafIDE.exe (carpeta portable)
+Con **`scripts\empaquetar-ide.bat`** se crea la carpeta **`dist\LeafIDE`**, con `LeafIDE.exe` y un Java recortado adentro (unos 80 MB). Esa carpeta **funciona en cualquier PC con Windows sin instalar Java**: se copia o se comprime en `.zip`, y se abre con doble clic en `LeafIDE.exe`.
+
+- Es como `ejecutar-ide.bat rapido`, pero sin necesitar Java, Maven ni el proyecto. Es una «foto» del IDE: si el IDE cambia, hay que volver a correr el script (con `rapido` empaqueta lo ya compilado). El compilador de `C:\Leaf` se sigue tomando en vivo, como siempre.
+- El `.exe` **necesita sus carpetas `app` y `runtime` al lado**: mueve la carpeta `LeafIDE` completa. Para tenerlo en el escritorio, crea un **acceso directo**: clic derecho en `LeafIDE.exe` → *Mostrar más opciones → Enviar a → Escritorio (crear acceso directo)*.
+- También se abre desde una consola (`C:\ruta\LeafIDE\LeafIDE.exe`), pero no es un programa de consola: los comandos siguen siendo los de las consolas del IDE.
+- **Ejecutar** sigue necesitando MinGW en esa PC. Y escribir `java generado.Leaf …` en la terminal Sistema necesita Java instalado, porque el Java de dentro del IDE no queda en el PATH; los botones Compilar y Ejecutar no lo necesitan.
+- Cierra `LeafIDE.exe` antes de volver a empaquetar: la carpeta `dist\LeafIDE` se reemplaza.
+
 ### Scripts de la carpeta `scripts`
 | Script | Para qué |
 |---|---|
 | `ejecutar-ide.bat` | Compila y abre el IDE (`rapido`: abre sin compilar). |
+| `empaquetar-ide.bat` | Crea la carpeta portable `dist\LeafIDE` con `LeafIDE.exe` (`rapido`: sin compilar). Ver [«LeafIDE.exe»](#leafideexe-carpeta-portable). |
 | `restaurar-compilador.bat <carpeta> [--regenerar]` | Reconstruye un compilador al que le borraron archivos, desde la copia del IDE (ver [«Restaurar el compilador»](#restaurar-el-compilador-desde-la-copia-del-ide)). |
 | `actualizar-compilador.bat <clon-de-Leaf>` | Actualiza la copia de respaldo del IDE desde un clon del repositorio Leaf (para quien mantiene el IDE). |
 
@@ -322,6 +333,7 @@ Para **empezar de cero**, cierra el IDE y borra esa carpeta (o solo el archivo q
 | Error de versión de Java | Instala el **JDK 26** (no el JRE) y comprueba `java -version`. Si hay otro Java antes en el PATH, quítalo o ajusta `JAVA_HOME`. |
 | No descarga nada / se queda esperando | La primera vez hace falta internet. Revisa proxy, firewall o antivirus que bloqueen `repo.maven.apache.org`. |
 | `ejecutar-ide.bat rapido` dice que no puede acceder al archivo jar | Aún no se ha compilado: ejecútalo sin `rapido`. |
+| `empaquetar-ide.bat` dice que no pudo reemplazar `dist\LeafIDE` | `LeafIDE.exe` está abierto. Ciérralo y vuelve a ejecutar el script. |
 | No puedo recompilar y aparece un error de acceso al `.jar` | Hay una ventana de LeafIDE abierta (Windows bloquea el archivo). Ciérrala y vuelve a ejecutar. |
 | El comando `java generado.Leaf …` de la terminal Sistema dice «Could not find or load main class generado.Leaf» | Como en cualquier `cmd`: ejecútalo desde la carpeta que contiene `generado` (por ejemplo `C:\Leaf\src`) y comprueba que el compilador esté compilado con `javac`. |
 | La fase léxica dice «No se encuentra el compilador» o «No está …\Leaf.class» | Faltan archivos del compilador base en la carpeta elegida, o no está compilado. Regenera/compila el compilador en `C:\Leaf`, o usa **Compilar → Compilador → Copia del IDE (respaldo)**. |

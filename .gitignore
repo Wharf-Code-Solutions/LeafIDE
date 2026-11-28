@@ -31,3 +31,6 @@ compiler-origen/
 ejemplos/validos/*.s
 ejemplos/con-errores/*.s
 ejemplos/origen/*.s
+
+# --- Carpeta portable del IDE (scripts/empaquetar-ide.bat) ---
+dist/
